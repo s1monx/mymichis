@@ -6,6 +6,23 @@
 const FULL = 1800;
 const THUMB = 640;
 
+const toBlob = (canvas: HTMLCanvasElement, type: string, quality?: number) =>
+  new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality));
+
+/** Safari no sabe crear WebP: devuelve un PNG. Se prueba una sola vez, con una imagen mínima. */
+let createsWebp: Promise<boolean> | undefined;
+function canCreateWebp() {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 1;
+  return (createsWebp ??= toBlob(canvas, "image/webp").then((blob) => blob?.type === "image/webp"));
+}
+
+/** Para los navegadores que no saben crear WebP. El conversor se descarga solo si hace falta. */
+async function convertToWebp(pixels: ImageData, quality: number) {
+  const { default: encodeWebp } = await import("@jsquash/webp/encode");
+  return new Blob([await encodeWebp(pixels, { quality: Math.round(quality * 100) })], { type: "image/webp" });
+}
+
 async function encode(source: ImageBitmap, maxSide: number, quality: number) {
   const scale = Math.min(1, maxSide / Math.max(source.width, source.height));
   const canvas = document.createElement("canvas");
@@ -17,11 +34,14 @@ async function encode(source: ImageBitmap, maxSide: number, quality: number) {
   context.imageSmoothingQuality = "high";
   context.drawImage(source, 0, 0, canvas.width, canvas.height);
 
-  const toBlob = (type: string) =>
-    new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality));
-  let blob = await toBlob("image/webp");
-  // Safari no sabe crear WebP y devuelve un PNG enorme: en ese caso, JPEG.
-  if (blob?.type !== "image/webp") blob = await toBlob("image/jpeg");
+  let blob: Blob | null;
+  try {
+    blob = (await canCreateWebp())
+      ? await toBlob(canvas, "image/webp", quality)
+      : await convertToWebp(context.getImageData(0, 0, canvas.width, canvas.height), quality);
+  } catch {
+    blob = await toBlob(canvas, "image/jpeg", quality); // si el conversor falla, la foto se sube igual
+  }
   if (!blob) throw new Error("El navegador no pudo procesar la imagen");
   return { blob, width: canvas.width, height: canvas.height };
 }
@@ -29,7 +49,7 @@ async function encode(source: ImageBitmap, maxSide: number, quality: number) {
 export async function processImage(file: File) {
   const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
   try {
-    const full = await encode(bitmap, FULL, 0.82);
+    const full = await encode(bitmap, FULL, 0.85);
     const thumb = await encode(bitmap, THUMB, 0.78);
     return { full, thumb };
   } finally {
