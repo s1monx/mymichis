@@ -17,7 +17,7 @@ export function PhotoFields({ cats, tags, value, onChange }: Props) {
     <div className="flex flex-col gap-4">
       {cats.length > 0 && (
         <fieldset>
-          <legend className={label}>¿Quién sale en la foto? (opcional)</legend>
+          <legend className={label}>¿Quién sale en la foto?</legend>
           <div className="mt-1.5 flex flex-wrap gap-2">
             {cats.map((cat) => {
               const selected = value.catIds.includes(cat.id);
@@ -40,12 +40,12 @@ export function PhotoFields({ cats, tags, value, onChange }: Props) {
         </fieldset>
       )}
       <label className={label}>
-        Descripción (opcional)
+        Descripción
         <textarea value={value.description} maxLength={2200} rows={3} onChange={(e) => set({ description: e.target.value })} className={input} />
       </label>
       <div>
         <label className={label}>
-          Etiquetas (opcional)
+          Etiquetas
           <input value={value.tags} placeholder="Tocá las de abajo o escribí otras, separadas por comas" onChange={(e) => set({ tags: e.target.value })} className={input} />
         </label>
         <div role="group" aria-label="Etiquetas para agregar" className="mt-2 flex flex-wrap gap-1.5">
